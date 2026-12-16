@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Talk Cards · 말하기 카드</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans","Noto Sans KR","Noto Sans Thai","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Khmer",sans-serif;background:#f3f6fb;color:#1f2937;min-height:100vh}
+  header{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;padding:22px 18px;text-align:center}
+  header h1{font-size:1.5rem}
+  header p{opacity:.9;margin-top:6px;font-size:.95rem;line-height:1.5}
+  main{max-width:900px;margin:0 auto;padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+  .btn{background:#fff;border:none;border-radius:18px;padding:18px 12px;box-shadow:0 3px 10px rgba(0,0,0,.08);cursor:pointer;text-align:center;font-size:1.15rem;font-weight:600;color:#1f2937;transition:transform .1s}
+  .btn:active{transform:scale(.96)}
+  .btn small{display:block;font-weight:400;color:#6b7280;font-size:.8rem;margin-top:4px}
+  .place{font-size:1.3rem;padding:30px 12px}
+  .place .emo{font-size:3.2rem;display:block;margin-bottom:8px}
+  .card{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:150px;justify-content:center;font-size:1.05rem;line-height:1.4}
+  .card .emo{font-size:2.6rem}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .back{background:#e5e7eb;border:none;border-radius:12px;padding:10px 16px;font-size:1rem;cursor:pointer}
+  .hint{color:#4b5563;font-size:.95rem}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal.on{display:flex}
+  .sheet{background:#fff;border-radius:24px;max-width:600px;width:100%;padding:28px 22px;text-align:center}
+  .sheet .emo{font-size:4rem}
+  .sheet .ko{font-size:2.1rem;font-weight:800;margin:14px 0;line-height:1.4;color:#111827;word-break:keep-all}
+  .sheet .orig{color:#6b7280;font-size:1rem;margin-bottom:6px}
+  .sheet .tag{display:inline-block;background:#eef2ff;color:#4338ca;border-radius:999px;padding:5px 12px;font-size:.85rem;margin-bottom:18px}
+  .row{display:flex;gap:10px;justify-content:center}
+  .row button{border:none;border-radius:14px;padding:14px 20px;font-size:1.05rem;cursor:pointer}
+  .speak{background:#2563eb;color:#fff}
+  .close{background:#e5e7eb}
+  footer{text-align:center;color:#9ca3af;font-size:.8rem;padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">🌏 Which language do you need?</h1>
+  <p id="sub">어떤 언어가 필요하신가요? · 您需要哪种语言？ · Bạn cần ngôn ngữ nào?</p>
+</header>
+<main id="app"></main>
+<div class="modal" id="modal" onclick="if(event.target===this)closeM()">
+  <div class="sheet">
+    <div class="emo" id="mEmo"></div>
+    <div class="ko" id="mKo"></div>
+    <div class="orig" id="mOrig"></div>
+    <div class="tag" id="mTag"></div>
+    <div class="row">
+      <button class="speak" onclick="speak()">🔊 한국어 듣기</button>
+      <button class="close" onclick="closeM()">✕</button>
+    </div>
+  </div>
+</div>
+<footer>Talk Cards · 번역은 참고용입니다. 약 복용은 반드시 약사의 안내를 따르세요.</footer>
+
+<script>
+// 언어 순서: en, zh, vi, uz, th, ne, mn, bn, km
+const LANGS=[
+ {c:"en",n:"English",k:"영어"},
+ {c:"zh",n:"中文",k:"중국어"},
+ {c:"vi",n:"Tiếng Việt",k:"베트남어"},
+ {c:"uz",n:"Oʻzbek",k:"우즈베크어"},
+ {c:"th",n:"ภาษาไทย",k:"태국어"},
+ {c:"ne",n:"नेपाली",k:"네팔어"},
+ {c:"mn",n:"Монгол",k:"몽골어"},
+ {c:"bn",n:"বাংলা",k:"방글라데시어"},
+ {c:"km",n:"ខ្មែរ",k:"캄보디아어"}
+];
+const UI={
+ pharmacy:["Pharmacy","药店","Nhà thuốc","Dorixona","ร้านขายยา","फार्मेसी","Эмийн сан","ফার্মেসি","ឱសថស្ថាន"],
+ center:["Counseling / Center","咨询 / 中心","Tư vấn / Trung tâm","Maslahat / Markaz","ศูนย์ให้คำปรึกษา","परामर्श / केन्द्र","Зөвлөгөө / Төв","পরামর্শ / কেন্দ্র","ការពិគ្រោះ / មជ្ឈមណ្ឌល"],
+ hint:["Tap a card to show it in Korean","点击卡片显示韩语","Chạm vào thẻ để hiện tiếng Hàn","Koreyscha ko'rsatish uchun kartani bosing","แตะการ์ดเพื่อแสดงเป็นภาษาเกาหลี","कोरियालीमा देखाउन कार्ड थिच्नुहोस्","Солонгосоор харуулахын тулд картыг дарна уу","কোরিয়ানে দেখাতে কার্ডে চাপুন","ចុចកាតដើម្បីបង្ហាញជាភាសាកូរ៉េ"],
+ show:["Show this screen to the staff","请把这个画面给工作人员看","Hãy cho nhân viên xem màn hình này","Ushbu ekranni xodimga ko'rsating","แสดงหน้าจอนี้ให้เจ้าหน้าที่ดู","यो स्क्रिन कर्मचारीलाई देखाउनुहोस्","Энэ дэлгэцийг ажилтанд үзүүлнэ үү","এই স্ক্রিনটি কর্মীকে দেখান","សូមបង្ហាញអេក្រង់នេះទៅបុគ្គលិក"],
+ back:["Back","返回","Quay lại","Orqaga","กลับ","पछाडि","Буцах","ফিরে যান","ត្រឡប់"]
+};
+const CARDS={
+ pharmacy:[
+  {e:"🤒",ko:"열이 나요.",t:["I have a fever.","我发烧了。","Tôi bị sốt.","Isitmam bor.","ฉันมีไข้","मलाई ज्वरो आएको छ।","Би халуурч байна.","আমার জ্বর হয়েছে।","ខ្ញុំគ្រុនក្តៅ។"]},
+  {e:"🤕",ko:"머리가 아파요.",t:["I have a headache.","我头疼。","Tôi bị đau đầu.","Boshim og'riyapti.","ฉันปวดหัว","मेरो टाउको दुखेको छ।","Миний толгой өвдөж байна.","আমার মাথা ব্যথা করছে।","ខ្ញុំឈឺក្បាល។"]},
+  {e:"😷",ko:"기침이 나고 목이 아파요.",t:["I have a cough and a sore throat.","我咳嗽，嗓子疼。","Tôi bị ho và đau họng.","Yo'talim bor va tomog'im og'riyapti.","ฉันไอและเจ็บคอ","मलाई खोकी लागेको छ र घाँटी दुखेको छ।","Би ханиалгаж, хоолой өвдөж байна.","আমার কাশি হচ্ছে এবং গলা ব্যথা করছে।","ខ្ញុំក្អក ហើយឈឺបំពង់ក។"]},
+  {e:"🤧",ko:"콧물이 나요.",t:["I have a runny nose.","我流鼻涕。","Tôi bị sổ mũi.","Burnim oqyapti.","ฉันมีน้ำมูกไหล","मेरो नाक बगिरहेको छ।","Миний нус гоожиж байна.","আমার নাক দিয়ে পানি পড়ছে।","ខ្ញុំហៀរសំបោរ។"]},
+  {e:"🤢",ko:"배가 아프고 속이 안 좋아요.",t:["My stomach hurts and I feel sick.","我肚子疼，胃不舒服。","Tôi bị đau bụng và buồn nôn.","Qornim og'riyapti, ko'nglim aynayapti.","ฉันปวดท้องและคลื่นไส้","मेरो पेट दुखेको छ र वाकवाकी लागेको छ।","Гэдэс өвдөж, дотор муухайрч байна.","আমার পেট ব্যথা করছে এবং বমি বমি লাগছে।","ខ្ញុំឈឺពោះ ហើយចង់ក្អួត។"]},
+  {e:"🚽",ko:"설사를 해요.",t:["I have diarrhea.","我拉肚子。","Tôi bị tiêu chảy.","Ichim ketyapti.","ฉันท้องเสีย","मलाई पखाला लागेको छ।","Би суулгаж байна.","আমার ডায়রিয়া হয়েছে।","ខ្ញុំរាគ។"]},
+  {e:"🩹",ko:"다쳤어요. 상처에 바를 약이 필요해요.",t:["I got hurt. I need medicine for the wound.","我受伤了，需要涂伤口的药。","Tôi bị thương. Tôi cần thuốc bôi vết thương.","Jarohat oldim. Yaraga surtadigan dori kerak.","ฉันได้รับบาดเจ็บ ต้องการยาทาแผล","म घाइते भएँ। घाउमा लगाउने औषधि चाहियो।","Би гэмтсэн. Шарханд түрхэх эм хэрэгтэй.","আমি আঘাত পেয়েছি। ক্ষতে লাগানোর ওষুধ দরকার।","ខ្ញុំរបួស។ ខ្ញុំត្រូវការថ្នាំលាបរបួស។"]},
+  {e:"🔴",ko:"피부가 가렵고 두드러기가 났어요.",t:["My skin is itchy and I have a rash.","我皮肤痒，起了荨麻疹。","Da tôi bị ngứa và nổi mẩn.","Terim qichiyapti va toshma chiqdi.","ผิวฉันคันและมีผื่นขึ้น","मेरो छाला चिलाउँछ र डाबर आएको छ।","Арьс загатнаж, тууралт гарсан.","আমার ত্বক চুলকাচ্ছে এবং ফুসকুড়ি উঠেছে।","ស្បែកខ្ញុំរមាស់ ហើយឡើងកន្ទួល។"]},
+  {e:"📄",ko:"처방전이 있어요.",t:["I have a prescription.","我有处方。","Tôi có đơn thuốc.","Menda retsept bor.","ฉันมีใบสั่งยา","मसँग प्रिस्क्रिप्सन छ।","Надад жор байгаа.","আমার কাছে প্রেসক্রিপশন আছে।","ខ្ញុំមានវេជ្ជបញ្ជា។"]},
+  {e:"💊",ko:"이 약을 사고 싶어요.",t:["I want to buy this medicine.","我想买这个药。","Tôi muốn mua thuốc này.","Men bu dorini sotib olmoqchiman.","ฉันต้องการซื้อยานี้","म यो औषधि किन्न चाहन्छु।","Би энэ эмийг авмаар байна.","আমি এই ওষুধটি কিনতে চাই।","ខ្ញុំចង់ទិញថ្នាំនេះ។"]},
+  {e:"⏰",ko:"하루에 몇 번, 언제 먹어야 하나요?",t:["How many times a day, and when should I take it?","一天吃几次？什么时候吃？","Một ngày uống mấy lần, uống khi nào?","Kuniga necha marta va qachon ichishim kerak?","ต้องกินวันละกี่ครั้ง และกินเมื่อไหร่","दिनमा कति पटक र कहिले खानुपर्छ?","Өдөрт хэдэн удаа, хэзээ уух вэ?","দিনে কতবার এবং কখন খেতে হবে?","ត្រូវលេបថ្ងៃមួយប៉ុន្មានដង ហើយពេលណា?"]},
+  {e:"🍽️",ko:"식전에 먹나요, 식후에 먹나요?",t:["Before or after meals?","饭前吃还是饭后吃？","Uống trước hay sau bữa ăn?","Ovqatdan oldin ichamanmi yoki keyinmi?","กินก่อนหรือหลังอาหาร","खाना अघि खाने कि पछि?","Хоолны өмнө уух уу, дараа нь уу?","খাবারের আগে খাব নাকি পরে?","លេបមុន ឬក្រោយអាហារ?"]},
+  {e:"👶",ko:"아이가 먹을 약이에요.",t:["This medicine is for a child.","这是给孩子吃的药。","Thuốc này dành cho trẻ em.","Bu dori bola uchun.","ยานี้สำหรับเด็ก","यो औषधि बच्चाको लागि हो।","Энэ эм хүүхдэд зориулсан.","এই ওষুধটি শিশুর জন্য।","ថ្នាំនេះសម្រាប់កូនក្មេង។"]},
+  {e:"🤰",ko:"저는 임신 중이에요.",t:["I am pregnant.","我怀孕了。","Tôi đang mang thai.","Men homiladorman.","ฉันกำลังตั้งครรภ์","म गर्भवती छु।","Би жирэмсэн.","আমি গর্ভবতী।","ខ្ញុំកំពុងមានផ្ទៃពោះ។"]},
+  {e:"⚠️",ko:"저는 약 알레르기가 있어요.",t:["I am allergic to some medicines.","我对某些药物过敏。","Tôi bị dị ứng thuốc.","Menda dori allergiyasi bor.","ฉันแพ้ยา","मलाई औषधिको एलर्जी छ।","Би эмийн харшилтай.","আমার ওষুধে অ্যালার্জি আছে।","ខ្ញុំអាឡែហ្ស៊ីនឹងថ្នាំ។"]},
+  {e:"💳",ko:"카드로 결제할 수 있나요?",t:["Can I pay by card?","可以刷卡吗？","Tôi có thể trả bằng thẻ không?","Karta bilan to'lasam bo'ladimi?","จ่ายด้วยบัตรได้ไหม","कार्डबाट तिर्न मिल्छ?","Картаар төлж болох уу?","কার্ডে পেমেন্ট করা যাবে?","អាចបង់ដោយកាតបានទេ?"]}
+ ],
+ center:[
+  {e:"🙋",ko:"도움이 필요해요.",t:["I need help.","我需要帮助。","Tôi cần giúp đỡ.","Menga yordam kerak.","ฉันต้องการความช่วยเหลือ","मलाई सहयोग चाहियो।","Надад тусламж хэрэгтэй.","আমার সাহায্য দরকার।","ខ្ញុំត្រូវការជំនួយ។"]},
+  {e:"🗣️",ko:"통역이 필요해요. 제 나라 말을 하는 직원이 있나요?",t:["I need an interpreter. Is there staff who speaks my language?","我需要翻译。有会说我国语言的工作人员吗？","Tôi cần phiên dịch. Có nhân viên nói tiếng của tôi không?","Menga tarjimon kerak. Mening tilimda gapiradigan xodim bormi?","ฉันต้องการล่าม มีเจ้าหน้าที่ที่พูดภาษาของฉันไหม","मलाई दोभाषे चाहियो। मेरो भाषा बोल्ने कर्मचारी हुनुहुन्छ?","Надад орчуулагч хэрэгтэй. Миний хэлээр ярьдаг ажилтан байна уу?","আমার একজন দোভাষী দরকার। আমার ভাষায় কথা বলেন এমন কর্মী আছেন?","ខ្ញុំត្រូវការអ្នកបកប្រែ។ មានបុគ្គលិកនិយាយភាសាខ្ញុំទេ?"]},
+  {e:"🐢",ko:"천천히 말씀해 주세요.",t:["Please speak slowly.","请说慢一点。","Xin hãy nói chậm lại.","Iltimos, sekinroq gapiring.","กรุณาพูดช้าๆ","कृपया बिस्तारै बोल्नुहोस्।","Удаан ярина уу.","দয়া করে আস্তে বলুন।","សូមនិយាយយឺតៗ។"]},
+  {e:"✍️",ko:"종이에 써 주세요.",t:["Please write it down on paper.","请写在纸上。","Xin hãy viết ra giấy.","Iltimos, qog'ozga yozib bering.","กรุณาเขียนลงบนกระดาษ","कृपया कागजमा लेखिदिनुहोस्।","Цаасан дээр бичиж өгнө үү.","দয়া করে কাগজে লিখে দিন।","សូមសរសេរលើក្រដាស។"]},
+  {e:"⏳",ko:"얼마나 기다려야 하나요?",t:["How long do I have to wait?","要等多久？","Tôi phải đợi bao lâu?","Qancha kutishim kerak?","ต้องรอนานเท่าไหร่","कति समय पर्खनुपर्छ?","Хэр удаан хүлээх вэ?","কতক্ষণ অপেক্ষা করতে হবে?","ត្រូវរង់ចាំប៉ុន្មានយូរ?"]},
+  {e:"🪪",ko:"외국인등록증 관련 문의예요.",t:["I have a question about my Alien Registration Card.","我想咨询外国人登录证的事。","Tôi muốn hỏi về thẻ đăng ký người nước ngoài.","Xorijiy fuqaro ro'yxat kartasi haqida so'ramoqchiman.","ฉันมีคำถามเกี่ยวกับบัตรประจำตัวคนต่างชาติ","विदेशी दर्ता कार्डबारे सोध्न चाहन्छु।","Гадаадын иргэний үнэмлэхийн талаар асуух гэсэн юм.","এলিয়েন রেজিস্ট্রেশন কার্ড সম্পর্কে জানতে চাই।","ខ្ញុំចង់សួរអំពីប័ណ្ណចុះឈ្មោះជនបរទេស។"]},
+  {e:"🛂",ko:"비자 체류 연장 문의예요.",t:["I want to ask about extending my visa stay.","我想咨询签证延期。","Tôi muốn hỏi về gia hạn visa.","Viza muddatini uzaytirish haqida so'ramoqchiman.","ฉันต้องการสอบถามเรื่องต่อวีซ่า","भिसा अवधि थप्नेबारे सोध्न चाहन्छु।","Визний хугацаа сунгах талаар асуух гэсэн юм.","ভিসার মেয়াদ বাড়ানোর বিষয়ে জানতে চাই।","ខ្ញុំចង់សួរអំពីការបន្តទិដ្ឋាការ។"]},
+  {e:"💼",ko:"일자리, 임금 문제로 상담받고 싶어요.",t:["I need advice about a job or wage problem.","我想咨询工作或工资问题。","Tôi muốn được tư vấn về việc làm hoặc tiền lương.","Ish yoki ish haqi muammosi bo'yicha maslahat olmoqchiman.","ฉันต้องการปรึกษาเรื่องงานหรือค่าจ้าง","काम वा तलबको समस्याबारे परामर्श चाहन्छु।","Ажил, цалингийн асуудлаар зөвлөгөө авмаар байна.","চাকরি বা বেতন সমস্যা নিয়ে পরামর্শ চাই।","ខ្ញុំចង់ពិគ្រោះអំពីការងារ ឬបញ្ហាប្រាក់ឈ្នួល។"]},
+  {e:"🏥",ko:"건강보험 문의예요.",t:["I have a question about health insurance.","我想咨询健康保险。","Tôi muốn hỏi về bảo hiểm y tế.","Tibbiy sug'urta haqida so'ramoqchiman.","ฉันต้องการสอบถามเรื่องประกันสุขภาพ","स्वास्थ्य बीमाबारे सोध्न चाहन्छु।","Эрүүл мэндийн даатгалын талаар асуух гэсэн юм.","স্বাস্থ্য বীমা সম্পর্কে জানতে চাই।","ខ្ញុំចង់សួរអំពីធានារ៉ាប់រងសុខភាព។"]},
+  {e:"🏠",ko:"집, 계약 문제로 상담받고 싶어요.",t:["I need advice about housing or a contract.","我想咨询住房或合同问题。","Tôi muốn được tư vấn về nhà ở hoặc hợp đồng.","Uy-joy yoki shartnoma bo'yicha maslahat olmoqchiman.","ฉันต้องการปรึกษาเรื่องที่พักหรือสัญญา","घर वा सम्झौताको समस्याबारे परामर्श चाहन्छु।","Орон байр, гэрээний асуудлаар зөвлөгөө авмаар байна.","বাসা বা চুক্তি নিয়ে পরামর্শ চাই।","ខ្ញុំចង់ពិគ្រោះអំពីផ្ទះ ឬកិច្ចសន្យា។"]},
+  {e:"👨‍👩‍👧",ko:"아이 학교, 보육 문의예요.",t:["I have a question about my child's school or childcare.","我想咨询孩子上学或托育的事。","Tôi muốn hỏi về trường học hoặc nhà trẻ cho con.","Farzandimning maktabi yoki bog'chasi haqida so'ramoqchiman.","ฉันต้องการสอบถามเรื่องโรงเรียนหรือการดูแลเด็ก","मेरो बच्चाको विद्यालय वा शिशु स्याहारबारे सोध्न चाहन्छु।","Хүүхдийн сургууль, цэцэрлэгийн талаар асуух гэсэн юм.","আমার সন্তানের স্কুল বা শিশু যত্ন সম্পর্কে জানতে চাই।","ខ្ញុំចង់សួរអំពីសាលារៀន ឬការថែទាំកូន។"]},
+  {e:"📚",ko:"한국어 수업을 듣고 싶어요.",t:["I want to take Korean classes.","我想上韩语课。","Tôi muốn học tiếng Hàn.","Koreys tili darsiga qatnashmoqchiman.","ฉันอยากเรียนภาษาเกาหลี","म कोरियाली भाषा कक्षा लिन चाहन्छु।","Би солонгос хэлний хичээлд суумаар байна.","আমি কোরিয়ান ভাষার ক্লাস করতে চাই।","ខ្ញុំចង់រៀនភាសាកូរ៉េ។"]},
+  {e:"📝",ko:"어떤 서류가 필요한가요?",t:["What documents do I need?","需要什么材料？","Tôi cần những giấy tờ gì?","Qanday hujjatlar kerak?","ต้องใช้เอกสารอะไรบ้าง","कुन कागजातहरू चाहिन्छ?","Ямар бичиг баримт хэрэгтэй вэ?","কী কী কাগজপত্র লাগবে?","ត្រូវការឯកសារអ្វីខ្លះ?"]},
+  {e:"📞",ko:"다시 연락받을 전화번호를 적을게요.",t:["I will write down my phone number so you can contact me.","我留下电话号码，请再联系我。","Tôi sẽ để lại số điện thoại để được liên lạc lại.","Men bilan bog'lanish uchun telefon raqamimni yozib qoldiraman.","ฉันจะเขียนเบอร์โทรไว้ให้ติดต่อกลับ","सम्पर्कका लागि म मेरो फोन नम्बर लेखिदिन्छु।","Эргэж холбогдох утасны дугаараа бичиж үлдээе.","যোগাযোগের জন্য আমি আমার ফোন নম্বর লিখে দিচ্ছি।","ខ្ញុំនឹងសរសេរលេខទូរសព្ទ ដើម្បីទាក់ទងមកវិញ។"]},
+  {e:"🆘",ko:"위급해요. 112나 119에 연락해 주세요.",t:["It's an emergency. Please call 112 or 119.","情况紧急！请拨打112或119。","Khẩn cấp! Xin hãy gọi 112 hoặc 119.","Favqulodda holat! Iltimos, 112 yoki 119 ga qo'ng'iroq qiling.","ฉุกเฉิน! กรุณาโทร 112 หรือ 119","आपतकालीन अवस्था! कृपया 112 वा 119 मा फोन गर्नुहोस्।","Яаралтай! 112 эсвэл 119 руу залгана уу.","জরুরি অবস্থা! দয়া করে 112 বা 119-এ ফোন করুন।","បន្ទាន់! សូមទូរសព្ទទៅលេខ 112 ឬ 119។"]},
+  {e:"🙏",ko:"감사합니다.",t:["Thank you.","谢谢。","Cảm ơn.","Rahmat.","ขอบคุณ","धन्यवाद।","Баярлалаа.","ধন্যবাদ।","អរគុណ។"]}
+ ]
+};
+
+let L=null, cur=null;
+const app=document.getElementById('app');
+
+function home(){
+  L=null;
+  document.getElementById('title').textContent="🌏 Which language do you need?";
+  document.getElementById('sub').textContent="어떤 언어가 필요하신가요? · 您需要哪种语言？ · Bạn cần ngôn ngữ nào?";
+  app.innerHTML='<div class="grid">'+LANGS.map((l,i)=>
+    `<button class="btn" onclick="pickLang(${i})">${l.n}<small>${l.k}</small></button>`).join('')+'</div>';
+  history.replaceState(null,'','#');
+}
+function pickLang(i){
+  L=i; const l=LANGS[i];
+  document.getElementById('title').textContent="🌏 "+l.n;
+  document.getElementById('sub').textContent=UI.hint[i];
+  app.innerHTML=`<div class="top"><button class="back" onclick="home()">← ${UI.back[i]}</button></div>
+  <div class="grid">
+    <button class="btn place" onclick="pickPlace('pharmacy')"><span class="emo">💊</span>${UI.pharmacy[i]}<small>약국</small></button>
+    <button class="btn place" onclick="pickPlace('center')"><span class="emo">🏢</span>${UI.center[i]}<small>상담 / 센터</small></button>
+  </div>`;
+  scrollTo(0,0);
+}
+function pickPlace(p){
+  const i=L;
+  document.getElementById('title').textContent=(p==='pharmacy'?'💊 ':'🏢 ')+UI[p][i];
+  app.innerHTML=`<div class="top"><button class="back" onclick="pickLang(${i})">← ${UI.back[i]}</button><span class="hint">${UI.hint[i]}</span></div>
+  <div class="grid">`+CARDS[p].map((c,k)=>
+    `<button class="btn card" onclick="openM('${p}',${k})"><span class="emo">${c.e}</span>${c.t[i]}</button>`).join('')+'</div>';
+  scrollTo(0,0);
+}
+function openM(p,k){
+  const c=CARDS[p][k]; cur=c;
+  document.getElementById('mEmo').textContent=c.e;
+  document.getElementById('mKo').textContent=c.ko;
+  document.getElementById('mOrig').textContent=c.t[L];
+  document.getElementById('mTag').textContent="👀 "+UI.show[L];
+  document.getElementById('modal').classList.add('on');
+}
+function closeM(){document.getElementById('modal').classList.remove('on');speechSynthesis.cancel();}
+function speak(){
+  if(!cur||!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(cur.ko); u.lang='ko-KR'; u.rate=0.9;
+  speechSynthesis.speak(u);
+}
+home();
+</script>
+</body>
+</html>
